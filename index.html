@@ -287,6 +287,8 @@
 </style>
 <!-- Google 登入（Google Identity Services） -->
 <script src="https://accounts.google.com/gsi/client" async defer></script>
+<!-- 知識庫搜尋模組（不使用生成式 AI） -->
+<script src="js/search.js"></script>
 </head>
 <body>
 <div class="app">
@@ -1156,7 +1158,86 @@ ${OUT_OF_SCOPE.map((s, i) => `${i + 1}. ${s}`).join("\n")}
     return res;
   }
 
-  async function mockAnswer(question, role){
+  /* =========================================================
+     3-1. 新版知識庫搜尋（js/search.js；資料在 data/ 資料夾）
+     - 只在知識庫內搜尋，答案一律顯示原文與出處，不自行改寫
+     - 三種結果：明確答案／相關參考資料／查無依據
+     ========================================================= */
+  const TOPIC_LAWS = {
+    ust_monitoring: ["MGMT-12","MGMT-13","MGMT-17"],
+    report_deadline: ["MGMT-16","MGMT-25","WPCA-56"],
+    designated_substances: ["MGMT-2","MGMT-3","SUBST"],
+    tightness_test: ["MGMT-11","MGMT-22"],
+    new_installation: ["MGMT-4","MGMT-5","MGMT-6"]
+  };
+  const KB_ENGINE = (typeof KBSearch === "undefined") ? Promise.resolve(null) :
+    KBSearch.load("data/")
+      .then(d => KBSearch.create({ faq: d.faq, regulations: d.regulations, synonyms: d.synonyms, topics: KB }))
+      .catch(err => {
+        console.warn("知識庫資料讀取失敗，改用網頁內建資料：", err);
+        return KBSearch.create({ faq: FAQ.map((f, i) => ({ id: "FAQ-" + String(i + 1).padStart(3, "0"), q: f.q, a: f.a, status: "有效" })), regulations: [], topics: KB });
+      });
+
+  function lawTitle(r){ return r.short === "指定物質公告" ? r.law : `${r.law}　第 ${r.article} 條`; }
+  function lawSource(r){ return { t: r.short === "指定物質公告" ? `${r.law}（${r.amended}）` : `${r.short} 第${r.article}條（修正日期：${r.amended}）`, u: r.url }; }
+  function lawAnswer(r){
+    const meta = [r.chapter, `修正日期：${r.amended}`].filter(Boolean).join("｜");
+    const body = r.paragraphs.map(p => p.replace(/^(\d+)\.\s/, "$1．")).join("\n");
+    return {
+      answer: `### ${lawTitle(r)}\n（${meta}）\n\n${body}\n\n> 以上為法規原文，資料來源：${r.source}${r.note ? `；${r.note}` : ""}。本客服未另行改寫或延伸。`,
+      sources: [lawSource(r)], topic: r.short === "指定物質公告" ? r.short : `${r.short}第${r.article}條`, cat: "法規條文"
+    };
+  }
+  function lawDetailsHtml(ids, engine){
+    const docs = ids.map(id => engine.docs.find(d => d.id === id)).filter(Boolean);
+    if(!docs.length) return "";
+    return `<div style="margin-top:8px;font-size:13.5px">` + docs.map(d => {
+      const r = d.ref;
+      return `<details style="margin:4px 0;border:1px solid var(--border);border-radius:8px;padding:4px 8px;background:#fafcfb">
+        <summary style="cursor:pointer;font-weight:700">📜 對照條文原文：${esc(lawTitle(r))}</summary>
+        <div style="margin-top:4px">${r.paragraphs.map(p => `<p style="margin:3px 0">${esc(p)}</p>`).join("")}
+        <p style="color:var(--muted);font-size:12px;margin:4px 0 0">修正日期：${esc(r.amended)}｜<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">環境部主管法規查詢系統</a></p></div>
+      </details>`;
+    }).join("") + `</div>`;
+  }
+
+  async function kbAnswer(question, role){
+    const engine = await KB_ENGINE;
+    if(!engine) return legacyMockAnswer(question, role);
+    await new Promise(r=>setTimeout(r, 300 + Math.random()*300));
+    const tone = (role === "agency" && isAuthed()) ? "agency" : "public";
+    const r = engine.search(question);
+    const relLabels = r.related.map(d => d.label);
+    const REL_LABEL = "以下是可能相關的問題（點選可查看原文）";
+
+    if(r.mode === "answer"){
+      const d = r.top;
+      let res;
+      if(d.type === "faq") res = faqAnswer({ q: d.ref.q, a: d.ref.a }, tone);
+      else if(d.type === "topic") res = { answer: d.ref[tone], sources: d.ref.sources, topic: d.ref.label, cat: "法規",
+                                         html: lawDetailsHtml(TOPIC_LAWS[d.id] || [], engine) };
+      else res = lawAnswer(d.ref);
+      return withCaseNote({ ...res, related: relLabels, relatedLabel: REL_LABEL }, question);
+    }
+    if(r.mode === "related"){
+      return withCaseNote({
+        answer: `### 找到相關參考資料\n目前知識庫中沒有與您的問題完全相符的答案，以下是可能相關的資料，請點選查看原文。${r.note ? `\n\n> ℹ️ ${r.note}` : ""}\n\n若仍無法確認，請來電諮詢：\n${CONTACT_MD}`,
+        sources: [{ t: "貯存系統申報中心－相關法規、參考指引、作業程序", u: URL.RULES }, { t: "貯存系統申報中心－常見問題", u: URL.FAQ }],
+        topic: "（相關參考）", cat: "相關參考", related: relLabels, relatedLabel: REL_LABEL
+      }, question);
+    }
+    return {
+      answer: `### 查無明確依據\n${CONFIG.FALLBACK_TEXT}\n\n本客服僅依「資料來源清單」所列文件回答，清單以外之資料不予延伸。\n\n### 📞 諮詢電話\n${CONTACT_MD}\n- 申報中心 管理辦法諮詢：**(02) 8712-5356**\n- 申報中心 系統操作諮詢：**(02) 8712-5357**`,
+      sources: [{ t: "貯存系統申報中心－相關法規、參考指引、作業程序", u: URL.RULES },
+                { t: "貯存系統申報中心－常見問題", u: URL.FAQ }],
+      topic: "（查無依據）", cat: "查無依據"
+    };
+  }
+
+  async function mockAnswer(question, role){ return kbAnswer(question, role); }
+
+  // 舊版搜尋（新版模組無法載入時才使用）
+  async function legacyMockAnswer(question, role){
     await new Promise(r=>setTimeout(r, 600 + Math.random()*400));
     const tone = (role === "agency" && isAuthed()) ? "agency" : "public";
     const kb = kbRetrieve(question);
@@ -1474,7 +1555,7 @@ ${OUT_OF_SCOPE.map((s, i) => `${i + 1}. ${s}`).join("\n")}
     const tag = role === "agency" ? "🏛️ 機關/委辦人員模式" : "👤 民眾／業者模式";
     let extra = "";
     if(opts.related && opts.related.length){
-      extra += `<div class="related"><div class="label">您可能也想問（申報中心常見問題）</div>${qLinks(opts.related)}</div>`;
+      extra += `<div class="related"><div class="label">${esc(opts.relatedLabel || "您可能也想問（申報中心常見問題）")}</div>${qLinks(opts.related)}</div>`;
     }
     if(!plain){
       const chips = (sources||[]).map(s=>
@@ -1745,10 +1826,10 @@ ${OUT_OF_SCOPE.map((s, i) => `${i + 1}. ${s}`).join("\n")}
         <span class="bar"><span class="c-pub" style="width:${o.p/maxT*100}%"></span><span class="c-gov" style="width:${o.g/maxT*100}%"></span></span>
         <span class="n">${o.n}</span></div>`).join("") : `<p class="empty">此期間尚無提問紀錄。</p>`}</div>`;
 
-    const cats = [["法規","#2d6bc0"],["常見問題","#13906a"],["查無依據","#d98a1f"]].map(([c,col])=>({ c, col, n: qs.filter(e=>(e.cat||"")===c).length }));
+    const cats = [["法規","#2d6bc0"],["法規條文","#5a4fcf"],["常見問題","#13906a"],["相關參考","#8a9a2b"],["查無依據","#d98a1f"]].map(([c,col])=>({ c, col, n: qs.filter(e=>(e.cat||"")===c).length }));
     html += `<div class="panel"><h3>📂 提問類別分布</h3>
       ${qs.length ? `<div class="cat-row">${cats.filter(x=>x.n).map(x=>`<div style="width:${pct(x.n,qs.length)}%;background:${x.col}" title="${x.c} ${x.n}">${pct(x.n,qs.length)}%</div>`).join("")}</div>
-      <div class="cat-list">${cats.map(x=>`<div><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${x.col};margin-right:6px"></i>${x.c==="法規"?"📘 法規知識庫":x.c==="常見問題"?"❓ 申報中心常見問題":"⚠️ 查無依據"}</span><b>${x.n}（${pct(x.n,qs.length)}%）</b></div>`).join("")}</div>` : `<p class="empty">此期間尚無提問紀錄。</p>`}
+      <div class="cat-list">${cats.map(x=>`<div><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${x.col};margin-right:6px"></i>${x.c==="法規"?"📘 法規知識庫":x.c==="法規條文"?"📜 法規條文原文":x.c==="常見問題"?"❓ 申報中心常見問題":x.c==="相關參考"?"🔎 相關參考資料":"⚠️ 查無依據"}</span><b>${x.n}（${pct(x.n,qs.length)}%）</b></div>`).join("")}</div>` : `<p class="empty">此期間尚無提問紀錄。</p>`}
       <h3 style="margin-top:12px">⚠️ 待補強題目 <span class="sub">（查無依據之提問；如屬資料來源清單範圍，建議補入知識庫）</span></h3>`;
     const unmet = new Map();
     none.forEach(e=>{ const k=(e.q||"").trim(); if(k) unmet.set(k,(unmet.get(k)||0)+1); });
@@ -1857,7 +1938,7 @@ ${OUT_OF_SCOPE.map((s, i) => `${i + 1}. ${s}`).join("\n")}
     addTyping();
     const res = await getAnswer(q, role, history);
     removeTyping();
-    addBot(res.answer, res.sources, false, { related: res.related, isFaq: res.isFaq });
+    addBot(res.answer, res.sources, false, { related: res.related, isFaq: res.isFaq, relatedLabel: res.relatedLabel, html: res.html });
     Stats.track("question", {
       role: (role === "agency" && isAuthed()) ? "agency" : "public",
       q, topic: res.topic || "（未分類）", cat: res.cat || "法規"

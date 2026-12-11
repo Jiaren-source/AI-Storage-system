@@ -170,6 +170,36 @@
       return { s: s * (cfg.TYPE_W[d.type] || 1), cov, tcov };
     }
 
+    // 意圖詞：問題含左邊任一詞，第一名資料（題目、關鍵字；法條含內文）也要含同組任一詞
+    const INTENTS = [["監測","檢測"],["多久","頻率","幾年","幾個月","一次"],["罰","處分"]];
+
+    // 一段文字的重要詞被某筆資料涵蓋的比例（用於多部分問題檢查）
+    function coverOf(d, text){
+      const pp = prepare(text);
+      const all = [...new Set(grams(pp.text))];
+      const qg = all.filter(x=> df.has(x));
+      if(!qg.length) return all.length ? 0 : null;   // 全是知識庫沒有的詞：視為沒答到
+      if(qg.length < 2) return null;                 // 太短，不判斷
+      const wmap = new Map(qg.map(x=> [x, 1]));
+      let denom = 0; qg.forEach(x=> denom += idf(x));
+      return scoreDoc(d, qg, wmap).cov / (denom || 1);
+    }
+    // 多部分問題：用「還有、另外、以及、順便、此外」或標點分成幾段，
+    // 若有一段完全沒被答案涵蓋，回傳那一段文字，讓畫面註明「只回答了一部分」
+    function splitParts(question){
+      return String(question || "").split(/還有|另外|以及|順便|此外|[，,；;？?。！!\n]/)
+        .map(x=> x.trim()).filter(x=> x.replace(/\s/g, "").length >= 3);
+    }
+    function partialPart(question, d){
+      const parts = splitParts(question);
+      if(parts.length < 2) return null;
+      for(const part of parts){
+        const c = coverOf(d, part);
+        if(c !== null && c < cfg.RELATED_COVER) return part;
+      }
+      return null;
+    }
+
     function search(question){
       const p = prepare(question);
       const out = { mode: "none", top: null, related: [], note: null, query: p };
@@ -183,7 +213,13 @@
       if(m){
         const law = /水污/.test(m[1] || "") ? "WPCA" : "MGMT";
         const d = docs.find(x=> x.type === "law" && x.id === `${law}-${m[2]}`);
-        if(d && compact.length - m[0].length <= 8){ out.mode = "answer"; out.top = d; out.exact = true; return out; }
+        if(d && compact.length - m[0].length <= 8){
+          out.mode = "answer"; out.top = d; out.exact = true;
+          // 例如「第11條還有第12條」：只回答第一條，另一條註明沒答到
+          const rest = compact.slice(m[0].length);
+          if(/第\d+條/.test(rest)) out.partial = rest.replace(/^(還有|另外|以及|和|跟|及)/, "");
+          return out;
+        }
       }
       // 2) 與常見問題題目完全相同（例如點選題目）
       const ex = docs.find(d=> d.normTitle && d.normTitle === compact);
@@ -227,11 +263,17 @@
       }
       const second = ranked[1];
       const clear = !second || second.s < best.s * cfg.MARGIN;   // 第一名需明顯領先
-      if(clear && best.cover >= cfg.ANSWER_COVER && (best.tcover >= cfg.ANSWER_TITLE_COVER || best.cover >= 0.9)){
+      // 意圖檢查：問題在問「監測」「多久／頻率」「罰」，第一名資料卻完全沒提到這類字，就不直接回答（改列相關資料）
+      const hay = canon(best.d.title + " " + best.d.kw + (best.d.type === "law" ? " " + best.d.body : ""));
+      const intentMiss = INTENTS.some(g=> g.some(w=> p.raw.includes(w)) && !g.some(w=> hay.includes(w)));
+      out.intentMiss = intentMiss;
+      if(clear && !intentMiss && best.cover >= cfg.ANSWER_COVER && (best.tcover >= cfg.ANSWER_TITLE_COVER || best.cover >= 0.9)){
         out.mode = "answer"; out.top = best.d; out.score = best;
         out.related = ranked.slice(1).filter(r=> r.cover >= cfg.RELATED_COVER).slice(0, cfg.MAX_RELATED).map(r=> r.d);
+        out.partial = partialPart(question, best.d);
       }else if(best.cover >= cfg.RELATED_COVER){
         out.mode = "related"; out.score = best;
+        out.multiPart = splitParts(question).length >= 2 && /還有|另外|以及|順便|此外/.test(question);
         out.related = ranked.filter(r=> r.cover >= cfg.RELATED_COVER).slice(0, cfg.MAX_RELATED).map(r=> r.d);
       }
       return out;

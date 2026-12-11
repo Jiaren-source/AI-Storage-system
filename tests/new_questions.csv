@@ -1,0 +1,21 @@
+題號,類型,問題,期望結果,可接受資料
+N1,加油站,加油站要做哪些監測,answer,ust_monitoring|MGMT-9
+N2,加油站,加油站的地下油槽要做什麼監測,answer,ust_monitoring|MGMT-9
+N3,密閉測試頻率,管線多久要做密閉測試,answer,tightness_test|MGMT-11|MGMT-22
+N4,密閉測試頻率,密閉測試多久做一次,answer,tightness_test|MGMT-11|MGMT-22
+N5,密閉測試頻率,地上儲槽密閉測試多久一次,answer,tightness_test|MGMT-22
+N6,罰則,不申報罰多少,answer,penalty|WPCA-56
+N7,罰則,違反監測規定罰多少,answer,penalty|WPCA-54
+N8,罰則,沒申報會被罰嗎？,answer,penalty|WPCA-56
+N9,罰則,未申報之法規依據？,answer,penalty|WPCA-56|report_deadline
+N10,監測頻率,地下儲槽監測頻率？,answer,ust_monitoring
+N11,監測頻率,槽間監測多久一次,answer,ust_monitoring|MGMT-14
+N12,申報,申報期限是什麼時候？,answer,report_deadline|MGMT-16
+N13,申報,申報要報哪些東西,answer,report_deadline|FAQ-044|MGMT-16
+N14,指定物質,水污法指定物質有哪些？,answer,designated_substances|SUBST
+N15,多部分,密閉測試多久做一次還有要申報什麼,related,tightness_test|MGMT-11|FAQ-044
+N16,不回答範圍,儲槽汰換有補助嗎？,none,
+N17,不回答範圍,推薦檢測公司,none,
+N18,多部分,管理辦法第11條還有第12條,answer,MGMT-11
+N19,指定物質,三氯乙烯是指定物質嗎,answer,SUBST|designated_substances
+N20,依據檢查,我們這樣可以嗎 沒申報,answer,penalty|WPCA-56

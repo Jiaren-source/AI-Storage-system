@@ -313,13 +313,13 @@
       <ul>
         <li>本客服<strong>僅依「資料來源清單」所列文件回答</strong>（環境部貯存系統申報中心「相關法規、參考指引、作業程序」及「常見問題」），清單以外之資料一律不回答、不自行延伸。<button type="button" class="link-btn" data-open-sources>資料來源清單</button></li>
         <li>所有法規資料皆<strong>全面開放查詢</strong>；機關/委辦人員登入後僅切換為法條引用式回覆。</li>
-        <li>目前為<strong>模擬展示模式</strong>，回覆內容請以法規原文及主管機關解釋為準。</li>
+        <li>回覆內容請以法規原文及主管機關解釋為準。</li>
         <li>🔐 本網站以<strong>匿名方式</strong>統計使用人次及提問內容，用於服務改善，不蒐集姓名、電話等個人資料。<button type="button" class="link-btn" data-open-privacy>隱私權及個資保護說明</button></li>
       </ul>
     </details>
     <div class="contact" aria-label="諮詢聯絡資訊">
-      <div class="item"><span class="org">屏東縣政府環境保護局</span> <a href="tel:+88687351922">(08)735-1922#513</a></div>
-      <div class="item"><span class="org">美商傑明工程顧問(股)台灣分公司</span> <a href="tel:+88673232753">(07)323-2753#614</a></div>
+      <div class="item"><span class="org">屏東縣委辦公司諮詢：</span> <a href="tel:+88673232753">(07)323-2753#614</a> 林小姐</div>
+      <div class="item"><span class="org">屏東縣政府環境保護局：</span> <a href="tel:+88687351922">(08)735-1922#513</a> 許小姐</div>
       <div class="maint">網頁維護單位：美商傑明工程顧問(股)台灣分公司</div>
     </div>
     <div class="role-switch" role="group" aria-label="切換使用者身分">
@@ -394,8 +394,8 @@
       </div>
       <div class="modal-ft">
         授權名單申請，請洽：<br>
-        屏東縣政府環境保護局 (08)735-1922#513<br>
-        屏東縣委辦公司諮詢 (07)323-2753#614
+        屏東縣委辦公司諮詢：(07)323-2753#614 林小姐<br>
+        屏東縣政府環境保護局：(08)735-1922#513 許小姐
       </div>
     </div>
   </div>
@@ -418,7 +418,7 @@
     <div class="login-err" id="gateErr" aria-live="assertive"></div>
     <div class="gate-ft">
       <button type="button" class="link-btn dark" data-open-privacy>隱私權及個資保護說明</button><br>
-      諮詢電話：屏東縣政府環境保護局 <a href="tel:+88687351922">(08)735-1922#513</a>　／　屏東縣委辦公司諮詢 <a href="tel:+88673232753">(07)323-2753#614</a>
+      諮詢電話：屏東縣委辦公司諮詢：<a href="tel:+88673232753">(07)323-2753#614</a> 林小姐　／　屏東縣政府環境保護局：<a href="tel:+88687351922">(08)735-1922#513</a> 許小姐
     </div>
   </div>
 </div>
@@ -471,7 +471,7 @@
       <h3>七、資訊安全措施</h3>
       <p>資料以加密連線（HTTPS）傳輸，集中存放於維護單位管理之 Google 試算表，僅授權人員可開啟；統計頁限授權帳號登入檢視，檢視及匯出行為留存稽核紀錄。</p>
       <h3>八、聯絡窗口</h3>
-      <p>屏東縣政府環境保護局 <a href="tel:+88687351922">(08)735-1922#513</a>　／　屏東縣委辦公司諮詢 <a href="tel:+88673232753">(07)323-2753#614</a></p>
+      <p>屏東縣委辦公司諮詢：<a href="tel:+88673232753">(07)323-2753#614</a> 林小姐　／　屏東縣政府環境保護局：<a href="tel:+88687351922">(08)735-1922#513</a> 許小姐</p>
       <div class="modal-actions" style="margin-top:14px"><button type="button" class="btn-login green" id="privacyOk">我已了解</button></div>
     </div>
   </div>
@@ -512,10 +512,10 @@
      ========================================================= */
   // 屏東縣諮詢窗口
   const CONTACTS = [
-    { label: "屏東縣委辦公司諮詢", tel: "(07)323-2753#614", href: "tel:+88673232753" },
-    { label: "屏東縣政府環境保護局", tel: "(08)735-1922#513", href: "tel:+88687351922" }
+    { label: "屏東縣委辦公司諮詢", tel: "(07)323-2753#614", person: "林小姐", href: "tel:+88673232753" },
+    { label: "屏東縣政府環境保護局", tel: "(08)735-1922#513", person: "許小姐", href: "tel:+88687351922" }
   ];
-  const CONTACT_MD = CONTACTS.map(c => `- ${c.label}：**${c.tel}**`).join("\n");
+  const CONTACT_MD = CONTACTS.map(c => `- ${c.label}：**${c.tel}** ${c.person}`).join("\n");
 
   const CONFIG = {
     USE_MOCK: true,                 // true：內建模擬知識庫；false：呼叫後端 API（Claude / RAG）
@@ -639,7 +639,7 @@
      1. AI 客服 System Prompt（串接真實 LLM 時由後端使用）
      ========================================================= */
   function buildSystemPrompt(role){
-    const contactLines = CONTACTS.map(c => `${c.label}：${c.tel}`).join("；");
+    const contactLines = CONTACTS.map(c => `${c.label}：${c.tel} ${c.person}`).join("；");
     const scope = SOURCE_SCOPE.map(g => `〔${g.group}〕` + g.items.join("、")).join("\n");
     const base = `你是屏東縣「貯存系統法規與申報」AI 客服。
 
@@ -1604,7 +1604,7 @@ ${OUT_OF_SCOPE.map((s, i) => `${i + 1}. ${s}`).join("\n")}
   const now = ()=> new Date().toLocaleTimeString("zh-TW",{hour:"2-digit",minute:"2-digit"});
   const scrollDown = ()=> requestAnimationFrame(()=>{ chat.scrollTop = chat.scrollHeight; });
   const hotlineHtml = ()=> `<div class="hotline">📞 諮詢電話${CONTACTS.map(c=>
-      `<div>${esc(c.label)}：<a href="${c.href}">${esc(c.tel)}</a></div>`).join("")}</div>`;
+      `<div>${esc(c.label)}：<a href="${c.href}">${esc(c.tel)}</a> ${esc(c.person)}</div>`).join("")}</div>`;
   const qLinks = list => list.map(q=>`<button type="button" class="q-link" data-q="${esc(q)}">❓ ${esc(q)}</button>`).join("");
 
   function addUser(text){
@@ -1720,7 +1720,7 @@ ${OUT_OF_SCOPE.map((s, i) => `${i + 1}. ${s}`).join("\n")}
         <li><strong>部分有依據：</strong>先回答有依據部分，再註明「${esc(CONFIG.PARTIAL_TEXT)}」</li>
         <li><strong>個案判定：</strong>${esc(CONFIG.CASE_TEXT)}</li>
       </ul>
-      <p class="small">以上情況均附屏東縣諮詢電話：${CONTACTS.map(c=>`${esc(c.label)} ${esc(c.tel)}`).join("、")}</p>`;
+      <p class="small">以上情況均附屏東縣諮詢電話：${CONTACTS.map(c=>`${esc(c.label)}：${esc(c.tel)} ${esc(c.person)}`).join("、")}</p>`;
   }
 
   function applyRole(next, silent){

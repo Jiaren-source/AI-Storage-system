@@ -217,6 +217,30 @@
       return list.every(Boolean) ? list : null;
     }
 
+    // 固定問法：整句都是下列用語時才觸發，其他問法仍照原本的搜尋
+    //  - 問「多久申報一次」：答申報期限（不是監測頻率）
+    //  - 問「地上儲槽要做哪些監測」：答管理辦法第20條；問監測頻率時列出第20、22～24條供點選
+    const byId = id=> docs.find(d=> d.id === id);
+    const ABOVE_IDS = ["MGMT-20","MGMT-22","MGMT-23","MGMT-24"];
+    const FREQ = /頻率|多久|幾個月|每年幾次|1年幾次/;
+    const REPORT_WORDS = /地上儲槽|地下儲槽|儲槽|貯存系統|系統|加油站|事業|業者|監測紀錄|監測記錄|紀錄|記錄|網路申報|線上申報|申報|頻率|多久|幾個月|每年幾次|1年幾次|1次|一次|需要|必須|請問|[的是有要會需應做得和與及、才就呢啊嗎]/g;
+    const ABOVE_WORDS = /地上儲槽|系統|監測|方式|方法|種類|項目|規定|頻率|多久|幾個月|1次|一次|哪些|哪幾種|什麼|需要|必須|應該|如何|怎麼|請問|[的是有要會需應做測呢啊]/g;
+    function aboveOnly(t){ return t.includes("地上儲槽") && !t.includes("地下"); }
+    function fixedAnswer(t){
+      if(t.includes("申報") && FREQ.test(t) && !t.replace(REPORT_WORDS, "")){
+        const top = byId("report_deadline");
+        const ids = aboveOnly(t) ? ["MGMT-25"] : t.includes("地下儲槽") && !t.includes("地上") ? ["MGMT-16"] : ["MGMT-16","MGMT-25"];
+        return top ? { mode: "answer", top, related: ids.concat("FAQ-044").map(byId).filter(Boolean) } : null;
+      }
+      if(aboveOnly(t) && t.includes("監測") && !t.replace(ABOVE_WORDS, "")){
+        const list = ABOVE_IDS.map(byId);
+        if(!list.every(Boolean)) return null;
+        if(FREQ.test(t)) return { mode: "related", top: null, related: list };
+        if(/哪些|哪幾種|什麼|方式|方法|種類|項目|如何|怎麼/.test(t)) return { mode: "answer", top: list[0], related: list.slice(1).concat(byId("MGMT-21") || []) };
+      }
+      return null;
+    }
+
     function search(question){
       const p = prepare(question);
       const out = { mode: "none", top: null, related: [], note: null, query: p };
@@ -249,6 +273,10 @@
         out.related = docs.filter(d=> d.id === "designated_substances");
         return out;
       }
+
+      // 2-2) 固定問法：多久申報一次、地上儲槽監測方式
+      const fixed = out.top ? null : fixedAnswer(compact);
+      if(fixed) return Object.assign(out, fixed);
 
       // 3) 加權搜尋
       const wmap = new Map();
@@ -296,6 +324,11 @@
         out.mode = "answer"; out.top = best.d; out.score = best;
         out.related = ranked.slice(1).filter(r=> r.cover >= cfg.RELATED_COVER).slice(0, cfg.MAX_RELATED).map(r=> r.d);
         out.partial = partialPart(question, best.d);
+        // 只問地上儲槽時，不直接回答「地下儲槽監測」主題，改列地上儲槽相關條文
+        if(best.d.id === "ust_monitoring" && aboveOnly(compact)){
+          out.mode = "related"; out.top = null; out.partial = null;
+          out.related = ABOVE_IDS.map(byId).filter(Boolean);
+        }
       }else if(best.cover >= cfg.RELATED_COVER){
         out.mode = "related"; out.score = best;
         out.multiPart = splitParts(question).length >= 2 && /還有|另外|以及|順便|此外/.test(question);

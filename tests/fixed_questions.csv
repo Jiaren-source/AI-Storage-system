@@ -1,0 +1,16 @@
+題號,類型,問題,期望結果,可接受資料
+F1,申報期限,地下儲油槽多久要申報一次,answer,report_deadline
+F2,申報期限,地下儲油槽多久要申報一次？,answer,report_deadline
+F3,申報期限,多久要申報一次,answer,report_deadline
+F4,申報期限,地上儲槽多久申報一次,answer,report_deadline
+F5,申報期限,加油站多久申報一次,answer,report_deadline
+F6,申報期限,地下儲槽幾個月申報一次,answer,report_deadline
+F7,申報期限,監測紀錄多久申報一次,answer,report_deadline
+F8,地上儲槽監測,地上儲槽要做哪些監測,answer,MGMT-20
+F9,地上儲槽監測,地上油槽要做哪些監測？,answer,MGMT-20
+F10,地上儲槽監測,地上儲槽監測方式,answer,MGMT-20
+F11,地上儲槽監測,地上儲槽要監測什麼,answer,MGMT-20
+F12,地上儲槽監測,地上儲槽多久監測一次,related,MGMT-22|MGMT-23|MGMT-24
+F13,維持原本搜尋,地下儲槽要做哪些監測,answer,ust_monitoring
+F14,維持原本搜尋,地下儲槽監測多久一次,answer,ust_monitoring
+F15,維持原本搜尋,地上儲槽密閉測試多久一次,answer,tightness_test|MGMT-22

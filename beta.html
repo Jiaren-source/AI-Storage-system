@@ -262,6 +262,9 @@
 
   /* ---------- 響應式 ---------- */
   @media (max-width:360px){ .logo{ display:none; } .contact{ font-size:10px; } .title h1{ font-size:15px; } }
+  /* 手機、平板：告知排在對話區與輸入列之間，不遮住送出鈕 */
+  @media (max-width:899.98px){ footer{ flex-shrink:0; }
+    .consent{ position:static; flex:0 1 auto; min-height:0; overflow-y:auto; width:calc(100% - 20px); margin:6px auto; padding:8px 10px; gap:6px 12px; font-size:12.5px; box-shadow:0 2px 10px rgba(0,0,0,.12); } }
   @media (min-width:600px){ .contact{ font-size:12px; } .contact .org{ display:inline; margin-right:4px; } .contact .maint{ font-size:11px; } }
   @media (min-width:768px){ main{ padding:16px 24px 8px; } header,footer{ padding-left:24px; padding-right:24px; } }
   @media (min-width:900px){
@@ -330,6 +333,14 @@
   <div class="layout">
     <div class="chat-col">
       <main id="chat" aria-live="polite"></main>
+      <!-- 首次進站匿名告知 -->
+      <div class="consent" id="consent" role="region" aria-label="匿名統計告知" hidden>
+        <div class="consent-txt">🔐 <strong>匿名統計告知：</strong>為改善服務品質，本網站會以匿名方式記錄進站人次與提問內容（不含姓名、電話、IP 等可識別個人之資料），提問中如含電話、身分證字號、Email 將自動遮蔽。</div>
+        <div class="consent-act">
+          <button type="button" class="tool" data-open-privacy>查看說明</button>
+          <button type="button" class="btn-ok" id="consentOk">我知道了</button>
+        </div>
+      </div>
       <footer>
         <div class="quick" id="quick" aria-label="快捷提問"></div>
         <form class="input-row" id="form">
@@ -410,15 +421,6 @@
       <button type="button" class="link-btn dark" data-open-privacy>隱私權及個資保護說明</button><br>
       諮詢電話：屏東縣政府環境保護局 <a href="tel:+88687351922">(08)735-1922#513</a>　／　屏東縣委辦公司諮詢 <a href="tel:+88673232753">(07)323-2753#614</a>
     </div>
-  </div>
-</div>
-
-<!-- 首次進站匿名告知 -->
-<div class="consent" id="consent" role="region" aria-label="匿名統計告知" hidden>
-  <div class="consent-txt">🔐 <strong>匿名統計告知：</strong>為改善服務品質，本網站會以匿名方式記錄進站人次與提問內容（不含姓名、電話、IP 等可識別個人之資料），提問中如含電話、身分證字號、Email 將自動遮蔽。</div>
-  <div class="consent-act">
-    <button type="button" class="tool" data-open-privacy>查看說明</button>
-    <button type="button" class="btn-ok" id="consentOk">我知道了</button>
   </div>
 </div>
 
